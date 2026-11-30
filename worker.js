@@ -2,7 +2,7 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
 const fail=(detail,status=400)=>json({detail},status);
 const now=()=>new Date().toISOString();
 const enc=s=>new TextEncoder().encode(s);
-const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
 const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 async function digestPassword(password,saltHex){const salt=saltHex?Uint8Array.from(saltHex.match(/../g),x=>parseInt(x,16)):crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey("raw",enc(password),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:310000,hash:"SHA-256"},key,256);return [...salt].map(x=>x.toString(16).padStart(2,"0")).join("")+":"+[...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 async function checkPassword(p,stored){try{const [s,d]=stored.split(":");const got=(await digestPassword(p,s)).split(":")[1];return got===d}catch{return false}}
