@@ -77,9 +77,13 @@ export default {
       return new Response(null, { status: 204, headers: { ...headers, "access-control-max-age": "86400" } });
     }
 
-    // Always serve the app shell explicitly at the site root.
+    // Serve the public app shell without allowing stale browser/CDN copies.
     if (method === "GET" && (path === "/" || path === "/index.html")) {
-      return env.ASSETS.fetch(new Request(new URL("/index.html", request.url), request));
+      const asset = await env.ASSETS.fetch(new Request(new URL("/index.html", request.url), request));
+      const responseHeaders = new Headers(asset.headers);
+      responseHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      responseHeaders.set("Pragma", "no-cache");
+      return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers: responseHeaders });
     }
 
     try {
@@ -121,7 +125,11 @@ export default {
       if (!path.startsWith("/health") &&
           !["/register", "/login", "/me", "/logout", "/users", "/users/find", "/messages", "/groups", "/blocks", "/reports", "/uploads"].includes(path) &&
           !parts[0]?.match(/^(messages|groups|blocks|reports|uploads)$/)) {
-        return env.ASSETS.fetch(request);
+        const asset = await env.ASSETS.fetch(request);
+        const responseHeaders = new Headers(asset.headers);
+        responseHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+        responseHeaders.set("Pragma", "no-cache");
+        return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers: responseHeaders });
       }
 
       const user = await getUser(request, env);
