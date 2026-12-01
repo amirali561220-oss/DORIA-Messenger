@@ -73,20 +73,19 @@ export default {
     const method = request.method;
     const parts = path.split("/").filter(Boolean);
 
-    if (method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: { ...headers, "access-control-max-age": "86400" } });
-    }
-
-    // Serve the public app shell without allowing stale browser/CDN copies.
-    if (method === "GET" && (path === "/" || path === "/index.html")) {
-      const asset = await env.ASSETS.fetch(new Request(new URL("/index.html", request.url), request));
-      const responseHeaders = new Headers(asset.headers);
-      responseHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-      responseHeaders.set("Pragma", "no-cache");
-      return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers: responseHeaders });
-    }
-
     try {
+      if (method === "OPTIONS") return new Response(null, { status: 204, headers });
+
+      // Serve the public app shell without stale cached copies.
+      if (method === "GET" && (path === "/" || path === "/index.html")) {
+        if (!env.ASSETS) return fail("فایل‌های سایت به Worker متصل نیستند.", 503);
+        const asset = await env.ASSETS.fetch(new Request(new URL("/index.html", request.url), { method: "GET", headers: request.headers }));
+        const responseHeaders = new Headers(asset.headers);
+        responseHeaders.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+        responseHeaders.set("Pragma", "no-cache");
+        responseHeaders.set("X-Content-Type-Options", "nosniff");
+        return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers: responseHeaders });
+      }
       if (path === "/health" && method === "GET") {
         await env.DB.prepare("SELECT 1").first();
         return json({ ok: true, app: "DORIA", version: "1.0.0", time: now() });
@@ -145,7 +144,7 @@ export default {
       }
 
       if (path === "/users" && method === "GET") {
-        const result = await env.DB.prepare("SELECT id,email,display_name FROM users WHERE id<>? AND id NOT IN(SELECT blocked_id FROM blocks WHERE blocker_id=?) AND id NOT IN(SELECT blocker_id FROM blocks WHERE blocked_id=?) ORDER BY id DESC LIMIT 200")
+        const result = await env.DB.prepare("SELECT id,display_name FROM users WHERE id<>? AND id NOT IN(SELECT blocked_id FROM blocks WHERE blocker_id=?) AND id NOT IN(SELECT blocker_id FROM blocks WHERE blocked_id=?) ORDER BY id DESC LIMIT 200")
           .bind(user.id, user.id, user.id).all();
         return json(result.results);
       }
@@ -246,7 +245,8 @@ export default {
       if (env.ASSETS) return env.ASSETS.fetch(request);
       return fail("مسیر پیدا نشد.", 404);
     } catch (error) {
-      return fail("خطای داخلی سرور. لطفاً بعداً تلاش کنید.", 500);
+      console.error("DORIA request failed", { path, method, error: String(error?.message || error) });
+      return fail("خطای داخلی سرور. کد پیگیری: DORIA-500", 500);
     }
   }
 };
