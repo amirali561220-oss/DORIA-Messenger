@@ -77,6 +77,11 @@ export default {
       return new Response(null, { status: 204, headers: { ...headers, "access-control-max-age": "86400" } });
     }
 
+    // Always serve the app shell explicitly at the site root.
+    if (method === "GET" && (path === "/" || path === "/index.html")) {
+      return env.ASSETS.fetch(new Request(new URL("/index.html", request.url), request));
+    }
+
     try {
       if (path === "/health" && method === "GET") {
         await env.DB.prepare("SELECT 1").first();
