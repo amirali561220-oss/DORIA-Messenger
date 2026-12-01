@@ -112,6 +112,13 @@ export default {
         return json({ access_token: await issueToken(env, user.id, device), token_type: "bearer" });
       }
 
+      // Serve the public web app before enforcing API authentication.
+      if (!path.startsWith("/health") &&
+          !["/register", "/login", "/me", "/logout", "/users", "/users/find", "/messages", "/groups", "/blocks", "/reports", "/uploads"].includes(path) &&
+          !parts[0]?.match(/^(messages|groups|blocks|reports|uploads)$/)) {
+        return env.ASSETS.fetch(request);
+      }
+
       const user = await getUser(request, env);
       if (!user) return fail("ابتدا وارد حساب شوید.", 401);
 
