@@ -2,6 +2,9 @@ name: Deploy DORIA to Cloudflare
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - cloudflare-migration
 
 permissions:
   contents: read
