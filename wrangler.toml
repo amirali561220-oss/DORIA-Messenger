@@ -1,0 +1,14 @@
+name = "doria-api"
+main = "worker.js"
+compatibility_date = "2026-11-30"
+workers_dev = true
+
+[assets]
+directory = "./web"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "doria-production"
+database_id = "2db4d94e-4e06-4f59-a93a-ae3a7f0e10c2"
